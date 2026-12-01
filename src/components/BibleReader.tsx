@@ -402,19 +402,6 @@ export const BibleReader: React.FC<BibleReaderProps> = ({
   };
 
   const handleToggleMarkVerse = (verseNum: number) => {
-    if (usageMode === 'projector' && currentBook && currentVerses.length > 0) {
-      projectBibleVerse({
-        bookIdx,
-        bookName: currentBook.name,
-        chapterIdx: safeChapterIdx,
-        verseNum,
-        verses: currentVerses,
-        versionLabel: versionInfo.label,
-      });
-      setHighlightedVerse(verseNum);
-      setSelectedVerses([]);
-      return;
-    }
     setIsCopied(false);
     setIsShared(false);
     setSelectedVerses((prev) => {
@@ -813,7 +800,7 @@ export const BibleReader: React.FC<BibleReaderProps> = ({
               </h3>
               <p className="text-xs text-stone-500 dark:text-stone-400 mt-1">
                 {usageMode === 'projector'
-                  ? `${versionInfo.fullName} · ${currentVerses.length} verses · Tap any verse to send it live to the Projector`
+                  ? `${versionInfo.fullName} · ${currentVerses.length} verses · Tap a verse to select, then click Project to send it live`
                   : `${versionInfo.fullName} · ${currentVerses.length} verses · Tap a verse to highlight, copy, or share`}
               </p>
             </div>
@@ -925,7 +912,11 @@ export const BibleReader: React.FC<BibleReaderProps> = ({
 
       {/* Floating Multi-Verse Action Bar (up to 10 verses) */}
       {selectedVerses.length > 0 && currentBook && (
-        <div className="fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-2xl z-30">
+        <div
+          className={`fixed left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-2xl ${
+            usageMode === 'projector' ? 'bottom-[7rem] sm:bottom-[4.75rem] z-[56]' : 'bottom-3 z-30'
+          }`}
+        >
           {selectionNotice && (
             <div className="mb-2 mx-auto w-fit px-3 py-1.5 rounded-lg bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 text-xs font-medium shadow-md">
               {selectionNotice}

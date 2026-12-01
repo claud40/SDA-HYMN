@@ -337,7 +337,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     applyUsageMode(mode);
     showFeedback(
       mode === 'projector'
-        ? 'Projector Mode enabled — Bible verses & Hymn stanzas will open in slide projection'
+        ? 'Projector Mode enabled — send selected Bible verses & Hymn stanzas to the Projector window'
         : 'Mobile / Personal Mode selected (Default)'
     );
   };
@@ -937,7 +937,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       <div>
                         <div className="text-xs font-bold">Projector Mode</div>
                         <div className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5">
-                          Opens both Bible verses &amp; Hymn stanzas automatically in full-screen slides
+                          Send selected Bible verses &amp; Hymn stanzas to a dedicated Projector window
                         </div>
                       </div>
                     </button>

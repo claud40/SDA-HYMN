@@ -4,7 +4,7 @@
  * without requiring an internet connection.
  */
 
-const CACHE_NAME = 'kristu-mu-nyimbo-v12';
+const CACHE_NAME = 'kristu-mu-nyimbo-v13';
 
 const PRECACHE_ASSETS = [
   '/',
