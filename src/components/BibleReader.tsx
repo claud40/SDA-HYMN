@@ -19,6 +19,20 @@ import {
   projectBibleVerse,
   subscribeLiveProjector,
 } from '../utils/projectorBus';
+import { getSafeHighlightSegments } from '../utils/searchSanitizer';
+import {
+  BibleBook,
+  BibleSearchMatch,
+  ensureFullBibleLoaded,
+  getCachedBibleBooks,
+  isBibleBookReady,
+  isFullBibleReady,
+  loadBibleBook,
+  loadBibleInitial,
+  searchBibleFast,
+} from '../services/bibleStore';
+
+export type { BibleBook };
 
 export interface BibleVersionOption {
   id: string;
@@ -129,21 +143,7 @@ const BOOK_SEARCH_ALIASES: string[][] = [
   ['revelation', 'rev', 'ap', 'ukusokolola', 'ubusokololo'],
 ];
 
-const bibleVersionCache: Record<string, BibleBook[]> = {};
-
-export interface BibleBook {
-  abbrev: string;
-  name: string;
-  chapters: string[][];
-}
-
-interface SearchMatch {
-  bookIndex: number;
-  bookName: string;
-  chapterIndex: number;
-  verseIndex: number;
-  text: string;
-}
+type SearchMatch = BibleSearchMatch;
 
 interface BibleReaderProps {
   onBackToHymns: () => void;
@@ -222,9 +222,23 @@ export const BibleReader: React.FC<BibleReaderProps> = ({
     }
   });
 
-  const [books, setBooks] = useState<BibleBook[] | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [books, setBooks] = useState<BibleBook[] | null>(() =>
+    getCachedBibleBooks(
+      (() => {
+        try {
+          return localStorage.getItem(STORAGE_VERSION_KEY) || 'kjv';
+        } catch {
+          return 'kjv';
+        }
+      })()
+    )
+  );
+  const [isLoading, setIsLoading] = useState<boolean>(books === null);
+  const [isLoadingBook, setIsLoadingBook] = useState<boolean>(false);
+  const [isFullReady, setIsFullReady] = useState<boolean>(false);
+  const [isSearching, setIsSearching] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadNonce, setReloadNonce] = useState<number>(0);
 
   const [bookIdx, setBookIdx] = useState<number>(() => {
     try {
@@ -264,41 +278,55 @@ export const BibleReader: React.FC<BibleReaderProps> = ({
   const [usageMode, setUsageMode] = useState<UsageModePreference>(() => getStoredUsageMode());
   const [liveState, setLiveState] = useState<LiveProjectorState>(() => getLiveProjectorState());
   const highlightedVerseRef = useRef<HTMLDivElement | null>(null);
+  const bookIdxRef = useRef<number>(bookIdx);
+  bookIdxRef.current = bookIdx;
 
   const versionInfo = useMemo(
     () => BIBLE_VERSIONS.find((v) => v.id === selectedVersion) || BIBLE_VERSIONS[0],
     [selectedVersion]
   );
 
-  // Load Bible JSON lazily when Bible view opens or version switches
+  // Fast progressive Bible load: opens current book in ~20-50ms, then hydrates full Bible + search index in background
   useEffect(() => {
     let mounted = true;
-    const cached = bibleVersionCache[versionInfo.id];
-    if (cached) {
+    const cached = getCachedBibleBooks(versionInfo.id);
+    if (cached && isBibleBookReady(versionInfo.id, bookIdxRef.current)) {
       setBooks(cached);
       setIsLoading(false);
+      setIsFullReady(isFullBibleReady(versionInfo.id));
       setLoadError(null);
-      return;
+    } else {
+      // Clear stale books from previous version so old book title never flashes under new version
+      setBooks(null);
+      setIsLoading(true);
+      setIsFullReady(false);
+      setLoadError(null);
     }
 
-    setIsLoading(true);
-    setLoadError(null);
-
-    fetch(versionInfo.dataUrl)
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((data: BibleBook[]) => {
+    loadBibleInitial(versionInfo.id, bookIdxRef.current, versionInfo.dataUrl)
+      .then(({ books: initialBooks, isFull }) => {
         if (!mounted) return;
-        bibleVersionCache[versionInfo.id] = data;
-        setBooks(data);
+        setBooks(initialBooks);
+        setIsFullReady(isFull);
         setIsLoading(false);
+        setLoadError(null);
+
+        if (!isFull) {
+          ensureFullBibleLoaded(versionInfo.id, versionInfo.dataUrl)
+            .then((fullBooks) => {
+              if (!mounted) return;
+              setBooks(fullBooks);
+              setIsFullReady(true);
+            })
+            .catch(() => {
+              // Active book is already readable; full search/offline cache will retry if needed
+            });
+        }
       })
       .catch(() => {
         if (!mounted) return;
         setLoadError(
-          `Unable to load ${versionInfo.fullName} (${versionInfo.label}) offline. Please connect once to cache this version.`
+          `Unable to load ${versionInfo.fullName} (${versionInfo.label}). Please check your connection and try again.`
         );
         setIsLoading(false);
       });
@@ -306,7 +334,36 @@ export const BibleReader: React.FC<BibleReaderProps> = ({
     return () => {
       mounted = false;
     };
-  }, [versionInfo.id, versionInfo.dataUrl, versionInfo.fullName, versionInfo.label]);
+  }, [versionInfo.id, versionInfo.dataUrl, versionInfo.fullName, versionInfo.label, reloadNonce]);
+
+  // Ensure the selected book is loaded on demand if user jumps before background full-Bible hydration completes
+  useEffect(() => {
+    if (!books || isLoading || isBibleBookReady(versionInfo.id, bookIdx)) {
+      setIsLoadingBook(false);
+      return;
+    }
+
+    let mounted = true;
+    setIsLoadingBook(true);
+    loadBibleBook(versionInfo.id, bookIdx, versionInfo.dataUrl)
+      .then((updatedBooks) => {
+        if (!mounted) return;
+        setBooks(updatedBooks);
+        setIsFullReady(isFullBibleReady(versionInfo.id));
+        setIsLoadingBook(false);
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setIsLoadingBook(false);
+        setLoadError(
+          `Unable to load ${books[bookIdx]?.name || 'this book'} in ${versionInfo.label}. Please check your connection.`
+        );
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [bookIdx, books, isLoading, versionInfo.id, versionInfo.dataUrl, versionInfo.label]);
 
   // Persist current reading position
   useEffect(() => {
@@ -412,7 +469,93 @@ export const BibleReader: React.FC<BibleReaderProps> = ({
     }
   };
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
+  const parsedRefSuggestion = useMemo(() => {
+    if (!books) return null;
+    const raw = searchInput.trim();
+    if (!raw) return null;
+
+    // Normalize punctuation ("Ps. 23:1", "1John 4:8", "John 3 16")
+    const normalized = raw
+      .replace(/[.]/g, ' ')
+      .replace(/^([1-3])([a-zA-Z])/, '$1 $2')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const refMatch = normalized.match(
+      /^([1-3]?\s*[a-zA-Z]+(?:\s+[a-zA-Z]+)*)\s+(\d+)(?:[:\s](\d+))?$/
+    );
+    if (!refMatch) return null;
+
+    const [, bookQuery, chapStr, verseStr] = refMatch;
+    const bq = bookQuery.toLowerCase().trim().replace(/\s+/g, ' ');
+
+    let matchedBookIdx = books.findIndex((b, idx) => {
+      const nameLower = b.name.toLowerCase();
+      const aliases = BOOK_SEARCH_ALIASES[idx] || [];
+      return (
+        nameLower === bq ||
+        b.abbrev.toLowerCase() === bq ||
+        aliases.some((alias) => alias === bq)
+      );
+    });
+
+    if (matchedBookIdx < 0 && bq.length >= 2) {
+      matchedBookIdx = books.findIndex((b, idx) => {
+        const nameLower = b.name.toLowerCase();
+        if (
+          nameLower.startsWith(bq) ||
+          (nameLower.length >= 4 && bq.startsWith(nameLower)) ||
+          (bq.startsWith('song') && nameLower.startsWith('song'))
+        ) {
+          return true;
+        }
+        const aliases = BOOK_SEARCH_ALIASES[idx] || [];
+        return aliases.some(
+          (alias) => alias.startsWith(bq) || (alias.length >= 5 && bq.startsWith(alias))
+        );
+      });
+    }
+
+    if (matchedBookIdx < 0) return null;
+    const targetBook = books[matchedBookIdx];
+    const ch = Math.max(0, Math.min(targetBook.chapters.length - 1, parseInt(chapStr, 10) - 1));
+    const targetVerse = verseStr ? Math.max(1, parseInt(verseStr, 10)) : null;
+    return {
+      bookIdx: matchedBookIdx,
+      bookName: targetBook.name,
+      chapterIdx: ch,
+      verseNum: targetVerse,
+    };
+  }, [books, searchInput]);
+
+  // Live instant keyword search once full Bible index is ready (>= 3 chars)
+  useEffect(() => {
+    if (!books || !isFullReady) return;
+    const raw = searchInput.trim();
+    if (!raw) {
+      setSearchResults(null);
+      return;
+    }
+    if (parsedRefSuggestion || raw.length < 3) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const matches = searchBibleFast(versionInfo.id, books, raw, 60);
+      setSearchResults(matches);
+    }, 110);
+    return () => window.clearTimeout(timer);
+  }, [searchInput, books, isFullReady, parsedRefSuggestion, versionInfo.id]);
+
+  const jumpToParsedRef = (ref: NonNullable<typeof parsedRefSuggestion>) => {
+    setBookIdx(ref.bookIdx);
+    setChapterIdx(ref.chapterIdx);
+    setHighlightedVerse(ref.verseNum);
+    setSelectedVerses([]);
+    setSearchResults(null);
+    setShowBookPicker(false);
+  };
+
+  const handleSearchSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!books) return;
     const raw = searchInput.trim();
@@ -421,70 +564,26 @@ export const BibleReader: React.FC<BibleReaderProps> = ({
       return;
     }
 
-    // Check reference format e.g. "John 3:16", "1 John 4:8", "Psalms 23", "Gen 1"
-    const refMatch = raw.match(/^([1-3]?\s*[a-zA-Z]+(?:\s+[a-zA-Z]+)*)\s+(\d+)(?::(\d+))?$/);
-    if (refMatch) {
-      const [, bookQuery, chapStr, verseStr] = refMatch;
-      const bq = bookQuery.toLowerCase().trim().replace(/\s+/g, ' ');
-      let matchedBookIdx = books.findIndex((b, idx) => {
-        const nameLower = b.name.toLowerCase();
-        const aliases = BOOK_SEARCH_ALIASES[idx] || [];
-        return (
-          nameLower === bq ||
-          b.abbrev.toLowerCase() === bq ||
-          aliases.some((alias) => alias === bq)
-        );
-      });
-      if (matchedBookIdx < 0 && bq.length >= 2) {
-        matchedBookIdx = books.findIndex((b, idx) => {
-          const nameLower = b.name.toLowerCase();
-          if (
-            nameLower.startsWith(bq) ||
-            (nameLower.length >= 4 && bq.startsWith(nameLower)) ||
-            (bq.startsWith('song') && nameLower.startsWith('song'))
-          ) {
-            return true;
-          }
-          const aliases = BOOK_SEARCH_ALIASES[idx] || [];
-          return aliases.some(
-            (alias) => alias.startsWith(bq) || (alias.length >= 5 && bq.startsWith(alias))
-          );
-        });
-      }
-      if (matchedBookIdx >= 0) {
-        const targetBook = books[matchedBookIdx];
-        const ch = Math.max(0, Math.min(targetBook.chapters.length - 1, parseInt(chapStr, 10) - 1));
-        const targetVerse = verseStr ? parseInt(verseStr, 10) : null;
-        setBookIdx(matchedBookIdx);
-        setChapterIdx(ch);
-        setHighlightedVerse(targetVerse);
-        setSelectedVerses([]);
-        setSearchResults(null);
-        setShowBookPicker(false);
-        return;
-      }
+    if (parsedRefSuggestion) {
+      jumpToParsedRef(parsedRefSuggestion);
+      return;
     }
 
-    // Keyword search across verses (cap at 60 matches for snappy UI)
-    const needle = raw.toLowerCase();
-    const matches: SearchMatch[] = [];
-    for (let b = 0; b < books.length && matches.length < 60; b++) {
-      const book = books[b];
-      for (let c = 0; c < book.chapters.length && matches.length < 60; c++) {
-        const verses = book.chapters[c];
-        for (let v = 0; v < verses.length && matches.length < 60; v++) {
-          if (verses[v].toLowerCase().includes(needle)) {
-            matches.push({
-              bookIndex: b,
-              bookName: book.name,
-              chapterIndex: c,
-              verseIndex: v,
-              text: verses[v],
-            });
-          }
-        }
+    let searchableBooks = books;
+    if (!isFullBibleReady(versionInfo.id)) {
+      setIsSearching(true);
+      try {
+        searchableBooks = await ensureFullBibleLoaded(versionInfo.id, versionInfo.dataUrl);
+        setBooks(searchableBooks);
+        setIsFullReady(true);
+      } catch {
+        setIsSearching(false);
+        return;
       }
+      setIsSearching(false);
     }
+
+    const matches = searchBibleFast(versionInfo.id, searchableBooks, raw, 60);
     setSearchResults(matches);
   };
 
@@ -727,37 +826,54 @@ export const BibleReader: React.FC<BibleReaderProps> = ({
           </div>
 
           {/* Search reference or keyword */}
-          <form onSubmit={handleSearchSubmit} className="lg:col-span-6 flex items-center gap-2">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-              <input
-                type="text"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Jump or search (e.g. John 3:16, Psalm 23, shepherd)..."
-                className="w-full h-10 pl-9 pr-8 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs sm:text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-hidden focus:ring-2 focus:ring-amber-800/30"
-              />
-              {searchInput && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchInput('');
-                    setSearchResults(null);
-                  }}
-                  aria-label="Clear Bible search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-            <button
-              type="submit"
-              className="h-10 px-4 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-stone-200 text-white dark:text-stone-900 text-xs font-semibold transition-colors shrink-0"
-            >
-              Go
-            </button>
-          </form>
+          <div className="lg:col-span-6 space-y-2">
+            <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+                <input
+                  type="text"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Jump or search (e.g. John 3:16, Psalm 23, shepherd)..."
+                  className="w-full h-10 pl-9 pr-8 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs sm:text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-hidden focus:ring-2 focus:ring-amber-800/30"
+                />
+                {searchInput && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchInput('');
+                      setSearchResults(null);
+                    }}
+                    aria-label="Clear Bible search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              <button
+                type="submit"
+                disabled={isSearching}
+                className="h-10 px-4 rounded-xl bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-stone-200 text-white dark:text-stone-900 text-xs font-semibold transition-colors shrink-0 disabled:opacity-50"
+              >
+                {isSearching ? 'Searching...' : 'Go'}
+              </button>
+            </form>
+
+            {parsedRefSuggestion && (
+              <button
+                type="button"
+                onClick={() => jumpToParsedRef(parsedRefSuggestion)}
+                className="w-full px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-950/80 border border-amber-200 dark:border-amber-800/60 text-left text-xs font-semibold text-amber-900 dark:text-amber-300 flex items-center justify-between transition-colors"
+              >
+                <span>
+                  Jump to {parsedRefSuggestion.bookName} {parsedRefSuggestion.chapterIdx + 1}
+                  {parsedRefSuggestion.verseNum ? `:${parsedRefSuggestion.verseNum}` : ''}
+                </span>
+                <span className="text-[11px] opacity-75">Enter ↵</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Collapsible 66-Book Picker */}
@@ -817,20 +933,32 @@ export const BibleReader: React.FC<BibleReaderProps> = ({
       </div>
 
       {/* Loading / Error State */}
-      {isLoading && (
+      {(isLoading || isLoadingBook || isSearching) && (
         <div className="w-full bg-white dark:bg-stone-900 border-b border-stone-200 dark:border-stone-800 p-10 text-center text-sm text-stone-500 dark:text-stone-400">
-          Loading {versionInfo.fullName} ({versionInfo.label})...
+          {isSearching
+            ? `Indexing ${versionInfo.fullName} (${versionInfo.label}) for search...`
+            : `Loading ${versionInfo.fullName} (${versionInfo.label})...`}
         </div>
       )}
 
       {loadError && (
-        <div className="w-full bg-white dark:bg-stone-900 border-b border-stone-200 dark:border-stone-800 p-8 text-center text-sm text-red-700 dark:text-red-400">
-          {loadError}
+        <div className="w-full bg-white dark:bg-stone-900 border-b border-stone-200 dark:border-stone-800 p-8 text-center space-y-3">
+          <p className="text-sm text-red-700 dark:text-red-400">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setLoadError(null);
+              setReloadNonce((n) => n + 1);
+            }}
+            className="h-9 px-4 rounded-xl bg-amber-900 hover:bg-amber-950 text-white text-xs font-semibold transition-colors"
+          >
+            Try Again
+          </button>
         </div>
       )}
 
       {/* Search Results View */}
-      {!isLoading && !loadError && searchResults && (
+      {!isLoading && !isSearching && !loadError && searchResults && (
         <div className="w-full bg-white dark:bg-stone-900 border-b border-stone-200 dark:border-stone-800 px-4 py-5 sm:px-6 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-serif text-base font-bold text-stone-900 dark:text-stone-100">
@@ -852,35 +980,49 @@ export const BibleReader: React.FC<BibleReaderProps> = ({
             </p>
           ) : (
             <div className="divide-y divide-stone-200/70 dark:divide-stone-800">
-              {searchResults.map((m) => (
-                <button
-                  key={`${m.bookIndex}-${m.chapterIndex}-${m.verseIndex}`}
-                  type="button"
-                  onClick={() => {
-                    const targetVerse = m.verseIndex + 1;
-                    setBookIdx(m.bookIndex);
-                    setChapterIdx(m.chapterIndex);
-                    setHighlightedVerse(targetVerse);
-                    setSelectedVerses([]);
-                    setSearchResults(null);
-                  }}
-                  className="w-full text-left py-3 hover:bg-stone-50 dark:hover:bg-stone-800/40 px-2 rounded-lg transition-colors"
-                >
-                  <div className="text-xs font-semibold text-amber-900 dark:text-amber-400">
-                    {m.bookName} {m.chapterIndex + 1}:{m.verseIndex + 1}
-                  </div>
-                  <p className="text-sm text-stone-800 dark:text-stone-200 mt-1 leading-relaxed">
-                    {m.text}
-                  </p>
-                </button>
-              ))}
+              {searchResults.map((m) => {
+                const segments = getSafeHighlightSegments(m.text, searchInput);
+                return (
+                  <button
+                    key={`${m.bookIndex}-${m.chapterIndex}-${m.verseIndex}`}
+                    type="button"
+                    onClick={() => {
+                      const targetVerse = m.verseIndex + 1;
+                      setBookIdx(m.bookIndex);
+                      setChapterIdx(m.chapterIndex);
+                      setHighlightedVerse(targetVerse);
+                      setSelectedVerses([]);
+                      setSearchResults(null);
+                    }}
+                    className="w-full text-left py-3 hover:bg-stone-50 dark:hover:bg-stone-800/40 px-2 rounded-lg transition-colors"
+                  >
+                    <div className="text-xs font-semibold text-amber-900 dark:text-amber-400">
+                      {m.bookName} {m.chapterIndex + 1}:{m.verseIndex + 1}
+                    </div>
+                    <p className="text-sm text-stone-800 dark:text-stone-200 mt-1 leading-relaxed">
+                      {segments.map((seg, i) =>
+                        seg.isMatch ? (
+                          <mark
+                            key={i}
+                            className="bg-amber-200 dark:bg-amber-900/60 text-stone-900 dark:text-stone-100 rounded px-0.5"
+                          >
+                            {seg.text}
+                          </mark>
+                        ) : (
+                          seg.text
+                        )
+                      )}
+                    </p>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
       )}
 
       {/* Chapter Verses Reader */}
-      {!isLoading && !loadError && !searchResults && currentBook && (
+      {!isLoading && !isLoadingBook && !isSearching && !loadError && !searchResults && currentBook && (
         <article
           className={`w-full bg-white dark:bg-stone-900 border-b border-stone-200 dark:border-stone-800 px-4 py-5 sm:px-8 sm:py-8 ${
             selectedVerses.length > 0 ? 'pb-32 sm:pb-28' : usageMode === 'projector' ? 'pb-24' : ''

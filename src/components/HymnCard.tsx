@@ -11,7 +11,7 @@ interface HymnCardProps {
   searchQuery?: string;
 }
 
-export const HymnCard: React.FC<HymnCardProps> = ({
+export const HymnCard: React.FC<HymnCardProps> = React.memo(({
   hymn,
   isFavorite,
   onToggleFavorite,
@@ -100,4 +100,4 @@ export const HymnCard: React.FC<HymnCardProps> = ({
       </div>
     </div>
   );
-};
+});

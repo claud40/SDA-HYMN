@@ -4,7 +4,7 @@
  * without requiring an internet connection.
  */
 
-const CACHE_NAME = 'kristu-mu-nyimbo-v14';
+const CACHE_NAME = 'kristu-mu-nyimbo-v15';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -27,20 +27,28 @@ const PRECACHE_ASSETS = [
   '/data/hymns.json',
   '/data/hymnals/tonga.json',
   '/data/hymnals/chewa.json',
-  '/data/bible/bemba.json',
 ];
 
-// Precache essential application shell on install
+function isValidJsonResponse(response) {
+  if (!response || !response.ok) return false;
+  const ct = (response.headers.get('content-type') || '').toLowerCase();
+  return ct.includes('application/json') || ct.includes('+json') || ct.includes('text/plain');
+}
+
+// Precache essential application shell on install (without blocking on multi-MB Bible dumps)
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
-      for (const asset of PRECACHE_ASSETS) {
-        try {
-          await cache.add(asset);
-        } catch (err) {
-          // Non-blocking for optional single assets
-          console.warn('[SW] Precache item skipped:', asset, err);
-        }
+      const concurrency = 4;
+      for (let i = 0; i < PRECACHE_ASSETS.length; i += concurrency) {
+        const batch = PRECACHE_ASSETS.slice(i, i + concurrency);
+        await Promise.allSettled(
+          batch.map((asset) =>
+            cache.add(asset).catch((err) => {
+              console.warn('[SW] Precache item skipped:', asset, err);
+            })
+          )
+        );
       }
     })
   );
@@ -116,7 +124,27 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Static Assets, Scripts, Fonts, and Images
+  // 2. Bible JSON assets: Network-First with strict JSON validation so HTML SPA fallbacks never poison cache
+  if (url.origin === self.location.origin && url.pathname.startsWith('/data/bible/')) {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (isValidJsonResponse(networkResponse)) {
+            const responseClone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
+          }
+          return networkResponse;
+        })
+        .catch(async () => {
+          const cached = await caches.match(event.request);
+          if (isValidJsonResponse(cached)) return cached;
+          return Response.error();
+        })
+    );
+    return;
+  }
+
+  // 3. Static Assets, Scripts, Fonts, and Images
   // Strategy: Stale-While-Revalidate (Serve cached immediately, update in background)
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {

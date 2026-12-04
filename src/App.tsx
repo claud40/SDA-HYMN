@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useDeferredValue } from 'react';
 import { BookOpen, X } from 'lucide-react';
 import { SAMPLE_HYMNS, Hymn, CATEGORIES_LIST } from './data/hymns';
 import { useHymnalDB } from './hooks/useHymnalDB';
@@ -30,7 +30,7 @@ import {
   stepProjectorSlide,
   subscribeLiveProjector,
 } from './utils/projectorBus';
-import { sanitizeSearchQuery, matchHymnByQuery, MAX_SEARCH_LENGTH } from './utils/searchSanitizer';
+import { sanitizeSearchQuery, scoreHymnMatch, MAX_SEARCH_LENGTH } from './utils/searchSanitizer';
 
 export default function App() {
   // Opening splash screen (disabled by default so hymnal opens immediately)
@@ -41,6 +41,7 @@ export default function App() {
 
   // Search & Filtering
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [sortBy, setSortBy] = useState<'number' | 'title'>('number');
 
@@ -140,34 +141,41 @@ export default function App() {
     setSearchQuery(query.slice(0, MAX_SEARCH_LENGTH));
   };
 
-  // Filter and sort hymns safely with plain-text matching (read-only, prevents HTML/SQL/code execution)
+  // Filter and sort hymns safely with pre-indexed plain-text matching
   const filteredHymns = useMemo(() => {
-    const cleanQuery = sanitizeSearchQuery(searchQuery);
+    const cleanLower = sanitizeSearchQuery(deferredSearchQuery).toLowerCase();
+    const favSet = activeTab === 'favorites' ? new Set(favorites) : null;
 
-    return hymns.filter((hymn) => {
-      // Tab filter for Favorites
-      if (activeTab === 'favorites' && !favorites.includes(hymn.id)) {
-        return false;
-      }
+    if (!cleanLower) {
+      return hymns
+        .filter((hymn) => {
+          if (favSet && !favSet.has(hymn.id)) return false;
+          if (selectedCategory !== 'all' && hymn.category !== selectedCategory) return false;
+          return true;
+        })
+        .sort((a, b) => (sortBy === 'number' ? a.number - b.number : a.title.localeCompare(b.title)));
+    }
 
-      // Category filter
-      if (selectedCategory !== 'all' && hymn.category !== selectedCategory) {
-        return false;
+    const scored: Array<{ hymn: Hymn; score: number }> = [];
+    for (let i = 0; i < hymns.length; i++) {
+      const hymn = hymns[i];
+      if (favSet && !favSet.has(hymn.id)) continue;
+      if (selectedCategory !== 'all' && hymn.category !== selectedCategory) continue;
+      const score = scoreHymnMatch(hymn, cleanLower);
+      if (score > 0) {
+        scored.push({ hymn, score });
       }
+    }
 
-      // Pure plain-text query matching (strictly read-only, never mutates hymn data)
-      if (cleanQuery !== '') {
-        return matchHymnByQuery(hymn, cleanQuery);
-      }
-
-      return true;
-    }).sort((a, b) => {
-      if (sortBy === 'number') {
-        return a.number - b.number;
-      }
-      return a.title.localeCompare(b.title);
+    scored.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return sortBy === 'number'
+        ? a.hymn.number - b.hymn.number
+        : a.hymn.title.localeCompare(b.hymn.title);
     });
-  }, [hymns, searchQuery, selectedCategory, sortBy, activeTab, favorites]);
+
+    return scored.map((entry) => entry.hymn);
+  }, [hymns, deferredSearchQuery, selectedCategory, sortBy, activeTab, favorites]);
 
   const activeFavoritesCount = useMemo(
     () => hymns.filter((h) => favorites.includes(h.id)).length,
@@ -291,7 +299,7 @@ export default function App() {
                     isFavorite={favorites.includes(hymn.id)}
                     onToggleFavorite={toggleFavorite}
                     onSelect={handleOpenHymn}
-                    searchQuery={searchQuery}
+                    searchQuery={deferredSearchQuery}
                   />
                 ))}
               </div>
