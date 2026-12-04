@@ -50,6 +50,83 @@ export const BIBLE_VERSIONS: BibleVersionOption[] = [
     dataUrl: '/data/bible/gnt.json',
     available: true,
   },
+  {
+    id: 'bemba',
+    label: 'Bemba',
+    fullName: 'Ishiwi Lyakwa Lesa',
+    dataUrl: '/data/bible/bemba.json',
+    available: true,
+  },
+];
+
+// Canonical English + Bemba book aliases indexed 0..65 so reference jumps work in any language
+const BOOK_SEARCH_ALIASES: string[][] = [
+  ['genesis', 'gen', 'gn', 'ukutendeka'],
+  ['exodus', 'exod', 'ex', 'ukufuma'],
+  ['leviticus', 'lev', 'lv', 'ubwina lebi', 'abena lebi', 'abena levi'],
+  ['numbers', 'num', 'nm', 'impendwa', 'numeri'],
+  ['deuteronomy', 'deut', 'dt', 'amalango', 'amafunde'],
+  ['joshua', 'josh', 'js', 'yoshua'],
+  ['judges', 'judg', 'jz', 'abapingushi', 'bapingushi'],
+  ['ruth', 'rt', 'ruti'],
+  ['1 samuel', '1 sam', '1 sm', '1 samwele'],
+  ['2 samuel', '2 sam', '2 sm', '2 samwele'],
+  ['1 kings', '1 kgs', '1 rs', '1 ishamfumu', '1 bakamfumu'],
+  ['2 kings', '2 kgs', '2 rs', '2 ishamfumu', '2 bakamfumu'],
+  ['1 chronicles', '1 chr', '1 cr', '1 imilandu'],
+  ['2 chronicles', '2 chr', '2 cr', '2 imilandu'],
+  ['ezra', 'ed', 'esira'],
+  ['nehemiah', 'neh', 'ne', 'nehemia'],
+  ['esther', 'est', 'et', 'esita', 'esta'],
+  ['job', 'jó', 'yobo'],
+  ['psalms', 'psalm', 'ps', 'sl', 'amalumbo', 'ilumbo'],
+  ['proverbs', 'prov', 'pv', 'amapinda'],
+  ['ecclesiastes', 'eccl', 'ec', 'kasambilisha', 'kasambilizya'],
+  ['song of solomon', 'song of songs', 'song', 'ct', 'ulwimbo lwa nyimbo', 'olwimbo'],
+  ['isaiah', 'isa', 'is', 'esaya', 'yesaya'],
+  ['jeremiah', 'jer', 'jr', 'yeremia', 'yeremiya'],
+  ['lamentations', 'lam', 'lm', 'ukulila', 'inyimbo sha bulanda'],
+  ['ezekiel', 'ezek', 'ez', 'esekiele'],
+  ['daniel', 'dan', 'dn', 'daniele', 'danieli'],
+  ['hosea', 'hos', 'os'],
+  ['joel', 'jl', 'yoele'],
+  ['amos', 'am', 'amose'],
+  ['obadiah', 'obad', 'ob', 'obadia'],
+  ['jonah', 'jon', 'jn', 'yona'],
+  ['micah', 'mic', 'mq', 'mika', 'mikaya'],
+  ['nahum', 'nah', 'na', 'nahumu'],
+  ['habakkuk', 'hab', 'hc', 'habakuki'],
+  ['zephaniah', 'zeph', 'sf', 'sefania'],
+  ['haggai', 'hag', 'ag', 'hagai'],
+  ['zechariah', 'zech', 'zc', 'sekaria', 'zakaria'],
+  ['malachi', 'mal', 'ml', 'malaki'],
+  ['matthew', 'matt', 'mt', 'mateo', 'matayo'],
+  ['mark', 'mk', 'mc', 'marko'],
+  ['luke', 'lk', 'lc', 'luka'],
+  ['john', 'jn', 'jo', 'yoani', 'yohane'],
+  ['acts', 'atos', 'imilimo'],
+  ['romans', 'rom', 'rm', 'abena roma', 'abaroma'],
+  ['1 corinthians', '1 cor', '1 co', '1 abena korinti', '1 abakorinti'],
+  ['2 corinthians', '2 cor', '2 co', '2 abena korinti', '2 abakorinti', '2 abakorinto'],
+  ['galatians', 'gal', 'gl', 'abena galatia', 'abagalatia'],
+  ['ephesians', 'eph', 'ef', 'abena efese', 'abaefeso', 'efese'],
+  ['philippians', 'phil', 'fp', 'abena filipi', 'abafilipi', 'filipi'],
+  ['colossians', 'col', 'cl', 'abena kolose', 'abakolose', 'kolose'],
+  ['1 thessalonians', '1 thess', '1 ts', '1 abena tesalonika', '1 abatesalonika'],
+  ['2 thessalonians', '2 thess', '2 ts', '2 abena tesalonika', '2 abatesalonika'],
+  ['1 timothy', '1 tim', '1 tm', '1 timote', '1 timoteo'],
+  ['2 timothy', '2 tim', '2 tm', '2 timote', '2 timoteo'],
+  ['titus', 'tit', 'tt', 'tito'],
+  ['philemon', 'phlm', 'fm', 'filemone'],
+  ['hebrews', 'heb', 'hb', 'abahebere', 'abena hebere', 'abahebri', 'ahebere'],
+  ['james', 'jas', 'tg', 'yakobo'],
+  ['1 peter', '1 pet', '1 pe', '1 petro', '1 petelo'],
+  ['2 peter', '2 pet', '2 pe', '2 petro', '2 petelo'],
+  ['1 john', '1 jn', '1 jo', '1 yoani', '1 yohane'],
+  ['2 john', '2 jn', '2 jo', '2 yoani', '2 yohane'],
+  ['3 john', '3 jn', '3 jo', '3 yoani', '3 yohane'],
+  ['jude', 'jd', 'yuda'],
+  ['revelation', 'rev', 'ap', 'ukusokolola', 'ubusokololo'],
 ];
 
 const bibleVersionCache: Record<string, BibleBook[]> = {};
@@ -348,17 +425,32 @@ export const BibleReader: React.FC<BibleReaderProps> = ({
     const refMatch = raw.match(/^([1-3]?\s*[a-zA-Z]+(?:\s+[a-zA-Z]+)*)\s+(\d+)(?::(\d+))?$/);
     if (refMatch) {
       const [, bookQuery, chapStr, verseStr] = refMatch;
-      const bq = bookQuery.toLowerCase().trim();
-      const matchedBookIdx = books.findIndex((b) => {
+      const bq = bookQuery.toLowerCase().trim().replace(/\s+/g, ' ');
+      let matchedBookIdx = books.findIndex((b, idx) => {
         const nameLower = b.name.toLowerCase();
+        const aliases = BOOK_SEARCH_ALIASES[idx] || [];
         return (
           nameLower === bq ||
-          nameLower.startsWith(bq) ||
-          bq.startsWith(nameLower) ||
           b.abbrev.toLowerCase() === bq ||
-          (bq.startsWith('song') && nameLower.startsWith('song'))
+          aliases.some((alias) => alias === bq)
         );
       });
+      if (matchedBookIdx < 0 && bq.length >= 2) {
+        matchedBookIdx = books.findIndex((b, idx) => {
+          const nameLower = b.name.toLowerCase();
+          if (
+            nameLower.startsWith(bq) ||
+            (nameLower.length >= 4 && bq.startsWith(nameLower)) ||
+            (bq.startsWith('song') && nameLower.startsWith('song'))
+          ) {
+            return true;
+          }
+          const aliases = BOOK_SEARCH_ALIASES[idx] || [];
+          return aliases.some(
+            (alias) => alias.startsWith(bq) || (alias.length >= 5 && bq.startsWith(alias))
+          );
+        });
+      }
       if (matchedBookIdx >= 0) {
         const targetBook = books[matchedBookIdx];
         const ch = Math.max(0, Math.min(targetBook.chapters.length - 1, parseInt(chapStr, 10) - 1));
@@ -447,10 +539,10 @@ export const BibleReader: React.FC<BibleReaderProps> = ({
     const sorted = [...selectedVerses].sort((a, b) => a - b);
     const citation = `${currentBook.name} ${safeChapterIdx + 1}:${formatVerseRanges(sorted)} (${versionInfo.label})`;
     if (sorted.length === 1) {
-      const text = currentVerses[sorted[0] - 1] || '';
+      const text = (currentVerses[sorted[0] - 1] || '').trim() || '—';
       return { citation, body: `"${text}" — ${citation}` };
     }
-    const lines = sorted.map((vNum) => `${vNum} ${currentVerses[vNum - 1] || ''}`);
+    const lines = sorted.map((vNum) => `${vNum} ${(currentVerses[vNum - 1] || '').trim() || '—'}`);
     return { citation, body: `${lines.join('\n')}\n— ${citation}` };
   };
 
@@ -567,6 +659,7 @@ export const BibleReader: React.FC<BibleReaderProps> = ({
               value={selectedVersion}
               onChange={(e) => {
                 setSelectedVersion(e.target.value);
+                setSelectedVerses([]);
                 setSearchResults(null);
               }}
               className="h-10 px-3 rounded-xl bg-stone-100 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-xs font-semibold text-stone-900 dark:text-stone-100 focus:outline-hidden focus:ring-2 focus:ring-amber-800/30"
@@ -870,7 +963,11 @@ export const BibleReader: React.FC<BibleReaderProps> = ({
                           : ''
                       }`}
                     >
-                      {verseText}
+                      {verseText.trim() ? (
+                        verseText
+                      ) : (
+                        <span className="italic text-stone-400 dark:text-stone-500">—</span>
+                      )}
                     </span>
                     {isProjectedLive && (
                       <span className="shrink-0 mt-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-600 text-white">

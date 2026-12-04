@@ -4,7 +4,7 @@
  * without requiring an internet connection.
  */
 
-const CACHE_NAME = 'kristu-mu-nyimbo-v13';
+const CACHE_NAME = 'kristu-mu-nyimbo-v14';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -27,6 +27,7 @@ const PRECACHE_ASSETS = [
   '/data/hymns.json',
   '/data/hymnals/tonga.json',
   '/data/hymnals/chewa.json',
+  '/data/bible/bemba.json',
 ];
 
 // Precache essential application shell on install

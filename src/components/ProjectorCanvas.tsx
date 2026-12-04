@@ -38,15 +38,15 @@ interface ProjectorCanvasProps {
 }
 
 function getLeadingClass(lineSpacing: LineSpacingPreference): string {
-  if (lineSpacing === 'normal') return 'leading-[1.32]';
-  if (lineSpacing === 'loose') return 'leading-[1.65]';
-  return 'leading-[1.45]';
+  if (lineSpacing === 'normal') return 'leading-[1.26]';
+  if (lineSpacing === 'loose') return 'leading-[1.52]';
+  return 'leading-[1.36]';
 }
 
 function getLineGapClass(lineSpacing: LineSpacingPreference): string {
-  if (lineSpacing === 'normal') return 'mb-1 sm:mb-1.5';
-  if (lineSpacing === 'loose') return 'mb-3 sm:mb-4';
-  return 'mb-2 sm:mb-3';
+  if (lineSpacing === 'normal') return 'mb-1.5 sm:mb-2';
+  if (lineSpacing === 'loose') return 'mb-3.5 sm:mb-5';
+  return 'mb-2.5 sm:mb-3.5';
 }
 
 function getBibleTypographyClass(
@@ -59,32 +59,32 @@ function getBibleTypographyClass(
 
   const map: Record<TextSizePreference, string[]> = {
     standard: [
-      'text-2xl sm:text-4xl md:text-5xl',
-      'text-xl sm:text-3xl md:text-4xl',
-      'text-lg sm:text-2xl md:text-3xl',
-      'text-base sm:text-xl md:text-2xl',
-      'text-sm sm:text-lg md:text-xl',
+      'text-3xl sm:text-5xl md:text-6xl lg:text-[4.5rem]',
+      'text-2xl sm:text-4xl md:text-5xl lg:text-[3.5rem]',
+      'text-xl sm:text-3xl md:text-4xl lg:text-[2.75rem]',
+      'text-lg sm:text-2xl md:text-3xl lg:text-[2.25rem]',
+      'text-base sm:text-xl md:text-2xl lg:text-[1.85rem]',
     ],
     large: [
-      'text-3xl sm:text-5xl md:text-6xl',
-      'text-2xl sm:text-4xl md:text-5xl',
-      'text-xl sm:text-3xl md:text-[2.65rem]',
-      'text-lg sm:text-2xl md:text-4xl',
-      'text-base sm:text-xl md:text-3xl',
+      'text-4xl sm:text-6xl md:text-[4.5rem] lg:text-[5.5rem]',
+      'text-3xl sm:text-5xl md:text-[3.5rem] lg:text-[4.25rem]',
+      'text-2xl sm:text-4xl md:text-[2.85rem] lg:text-[3.35rem]',
+      'text-xl sm:text-3xl md:text-[2.35rem] lg:text-[2.75rem]',
+      'text-lg sm:text-2xl md:text-[1.95rem] lg:text-[2.25rem]',
     ],
     xlarge: [
-      'text-3xl sm:text-6xl md:text-[4.25rem]',
-      'text-2xl sm:text-5xl md:text-6xl',
-      'text-xl sm:text-4xl md:text-5xl',
-      'text-lg sm:text-3xl md:text-[2.65rem]',
-      'text-base sm:text-2xl md:text-4xl',
+      'text-4xl sm:text-6xl md:text-[5.25rem] lg:text-[6.25rem]',
+      'text-3xl sm:text-5xl md:text-[4rem] lg:text-[4.85rem]',
+      'text-2xl sm:text-4xl md:text-[3.25rem] lg:text-[3.85rem]',
+      'text-xl sm:text-3xl md:text-[2.65rem] lg:text-[3.15rem]',
+      'text-lg sm:text-2xl md:text-[2.2rem] lg:text-[2.6rem]',
     ],
     elder: [
-      'text-4xl sm:text-6xl md:text-[4.75rem]',
-      'text-3xl sm:text-5xl md:text-[4rem]',
-      'text-2xl sm:text-4xl md:text-5xl',
-      'text-xl sm:text-3xl md:text-[2.75rem]',
-      'text-lg sm:text-2xl md:text-4xl',
+      'text-5xl sm:text-7xl md:text-[5.75rem] lg:text-[7rem]',
+      'text-4xl sm:text-6xl md:text-[4.5rem] lg:text-[5.5rem]',
+      'text-3xl sm:text-5xl md:text-[3.65rem] lg:text-[4.35rem]',
+      'text-2xl sm:text-4xl md:text-[3rem] lg:text-[3.55rem]',
+      'text-xl sm:text-3xl md:text-[2.45rem] lg:text-[2.95rem]',
     ],
   };
 
@@ -94,14 +94,14 @@ function getBibleTypographyClass(
 function getBibleRefTypographyClass(textSize: TextSizePreference): string {
   switch (textSize) {
     case 'standard':
-      return 'text-base sm:text-xl md:text-2xl';
+      return 'text-lg sm:text-2xl md:text-3xl lg:text-[2.15rem]';
     case 'xlarge':
-      return 'text-xl sm:text-3xl md:text-4xl';
+      return 'text-2xl sm:text-3xl md:text-4xl lg:text-[2.75rem]';
     case 'elder':
-      return 'text-2xl sm:text-3xl md:text-[2.5rem]';
+      return 'text-2xl sm:text-4xl md:text-[2.75rem] lg:text-[3.15rem]';
     case 'large':
     default:
-      return 'text-lg sm:text-2xl md:text-[2rem]';
+      return 'text-xl sm:text-2xl md:text-[2.15rem] lg:text-[2.5rem]';
   }
 }
 
@@ -117,47 +117,47 @@ function getStanzaTypographyClass(
 
   const dualMap: Record<TextSizePreference, string[]> = {
     standard: [
-      'text-lg sm:text-2xl md:text-3xl',
-      'text-base sm:text-xl md:text-2xl',
-      'text-sm sm:text-lg md:text-xl',
+      'text-xl sm:text-3xl md:text-[2.2rem] lg:text-[2.65rem] xl:text-[3rem]',
+      'text-lg sm:text-2xl md:text-[1.85rem] lg:text-[2.2rem] xl:text-[2.5rem]',
+      'text-base sm:text-xl md:text-[1.55rem] lg:text-[1.85rem] xl:text-[2.1rem]',
     ],
     large: [
-      'text-xl sm:text-3xl md:text-4xl',
-      'text-lg sm:text-2xl md:text-3xl',
-      'text-base sm:text-xl md:text-2xl',
+      'text-2xl sm:text-3xl md:text-[2.5rem] lg:text-[3.1rem] xl:text-[3.5rem]',
+      'text-xl sm:text-2xl md:text-[2.1rem] lg:text-[2.6rem] xl:text-[2.95rem]',
+      'text-lg sm:text-xl md:text-[1.75rem] lg:text-[2.15rem] xl:text-[2.45rem]',
     ],
     xlarge: [
-      'text-2xl sm:text-4xl md:text-[2.6rem]',
-      'text-xl sm:text-3xl md:text-4xl',
-      'text-lg sm:text-2xl md:text-3xl',
+      'text-2xl sm:text-4xl md:text-[2.85rem] lg:text-[3.5rem] xl:text-[4rem]',
+      'text-xl sm:text-3xl md:text-[2.4rem] lg:text-[2.95rem] xl:text-[3.35rem]',
+      'text-lg sm:text-2xl md:text-[2rem] lg:text-[2.45rem] xl:text-[2.8rem]',
     ],
     elder: [
-      'text-2xl sm:text-4xl md:text-5xl',
-      'text-xl sm:text-3xl md:text-[2.5rem]',
-      'text-lg sm:text-2xl md:text-3xl',
+      'text-3xl sm:text-4xl md:text-[3.25rem] lg:text-[3.95rem] xl:text-[4.5rem]',
+      'text-2xl sm:text-3xl md:text-[2.7rem] lg:text-[3.3rem] xl:text-[3.75rem]',
+      'text-xl sm:text-2xl md:text-[2.25rem] lg:text-[2.75rem] xl:text-[3.15rem]',
     ],
   };
 
   const singleMap: Record<TextSizePreference, string[]> = {
     standard: [
-      'text-xl sm:text-3xl md:text-4xl',
-      'text-lg sm:text-2xl md:text-3xl',
-      'text-base sm:text-xl md:text-2xl',
+      'text-2xl sm:text-4xl md:text-5xl lg:text-[3.5rem]',
+      'text-xl sm:text-3xl md:text-4xl lg:text-[2.85rem]',
+      'text-lg sm:text-2xl md:text-3xl lg:text-[2.35rem]',
     ],
     large: [
-      'text-2xl sm:text-4xl md:text-5xl',
-      'text-xl sm:text-3xl md:text-[2.6rem]',
-      'text-lg sm:text-2xl md:text-4xl',
+      'text-3xl sm:text-5xl md:text-[3.5rem] lg:text-[4.25rem]',
+      'text-2xl sm:text-4xl md:text-[2.9rem] lg:text-[3.5rem]',
+      'text-xl sm:text-3xl md:text-[2.4rem] lg:text-[2.9rem]',
     ],
     xlarge: [
-      'text-3xl sm:text-5xl md:text-6xl',
-      'text-2xl sm:text-4xl md:text-5xl',
-      'text-xl sm:text-3xl md:text-[2.65rem]',
+      'text-3xl sm:text-5xl md:text-[4rem] lg:text-[4.85rem]',
+      'text-2xl sm:text-4xl md:text-[3.35rem] lg:text-[4rem]',
+      'text-xl sm:text-3xl md:text-[2.75rem] lg:text-[3.35rem]',
     ],
     elder: [
-      'text-3xl sm:text-5xl md:text-[4.25rem]',
-      'text-2xl sm:text-4xl md:text-5xl',
-      'text-xl sm:text-3xl md:text-4xl',
+      'text-4xl sm:text-6xl md:text-[4.65rem] lg:text-[5.5rem]',
+      'text-3xl sm:text-5xl md:text-[3.85rem] lg:text-[4.65rem]',
+      'text-2xl sm:text-4xl md:text-[3.15rem] lg:text-[3.8rem]',
     ],
   };
 
@@ -328,15 +328,15 @@ export const ProjectorCanvas: React.FC<ProjectorCanvasProps> = ({
         onTouchEnd={handleTouchEnd}
         aria-label={`${bookName} ${chapterIdx + 1}:${safeVerse} Projector Display`}
       >
-        <div className="flex-1 flex items-center justify-center px-6 sm:px-14 md:px-24 pt-10 pb-6 overflow-y-auto">
+        <div className="flex-1 flex items-center justify-center px-6 sm:px-10 md:px-16 lg:px-20 pt-8 pb-4 overflow-y-auto">
           <p
-            className={`${fontClass} ${weightClass} text-center max-w-5xl mx-auto select-text ${typographyClass}`}
+            className={`${fontClass} ${weightClass} text-center max-w-6xl xl:max-w-[88vw] mx-auto select-text ${typographyClass}`}
           >
-            <span className="tabular-nums">{safeVerse}</span> {verseText}
+            <span className="tabular-nums">{safeVerse}</span> {verseText.trim() ? verseText : '—'}
           </p>
         </div>
 
-        <div className="w-full px-6 sm:px-14 md:px-20 pb-8 sm:pb-12 flex justify-end shrink-0">
+        <div className="w-full px-6 sm:px-12 md:px-16 pb-6 sm:pb-10 flex justify-end shrink-0">
           <p className={`${fontClass} ${weightClass} ${refSizeClass} leading-tight text-right`}>
             {bookName} {chapterIdx + 1}:{safeVerse} {versionLabel}
           </p>
@@ -410,14 +410,14 @@ export const ProjectorCanvas: React.FC<ProjectorCanvasProps> = ({
         </div>
 
         {/* Centered Stanza / Chorus Slide */}
-        <div className="flex-1 flex items-center justify-center px-6 sm:px-12 md:px-20 pt-4 pb-12 sm:pb-16 overflow-y-auto">
+        <div className="flex-1 flex items-center justify-center px-5 sm:px-10 md:px-14 lg:px-16 pt-3 pb-10 sm:pb-14 overflow-y-auto">
           {!activeSlide ? (
-            <p className={`${fontClass} text-2xl text-center`}>No lyrics available</p>
+            <p className={`${fontClass} text-3xl sm:text-4xl text-center`}>No lyrics available</p>
           ) : isDual ? (
-            <div className="w-full max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-14 items-center">
+            <div className="w-full max-w-[94vw] xl:max-w-[1440px] mx-auto grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-10 lg:gap-12 items-center">
               <div className="text-center space-y-2 sm:space-y-3">
                 <div
-                  className={`font-sans text-xs sm:text-sm font-bold uppercase tracking-widest mb-3 ${
+                  className={`font-sans text-xs sm:text-sm lg:text-base font-bold uppercase tracking-widest mb-3 ${
                     isDarkSlide ? 'text-amber-400' : 'text-amber-900'
                   }`}
                 >
@@ -437,12 +437,12 @@ export const ProjectorCanvas: React.FC<ProjectorCanvasProps> = ({
               </div>
 
               <div
-                className={`text-center space-y-2 sm:space-y-3 pt-6 md:pt-0 border-t md:border-t-0 md:border-l md:pl-14 ${
+                className={`text-center space-y-2 sm:space-y-3 pt-6 md:pt-0 border-t md:border-t-0 md:border-l md:pl-10 lg:pl-12 ${
                   isDarkSlide ? 'border-stone-800' : 'border-stone-200'
                 }`}
               >
                 <div
-                  className={`font-sans text-xs sm:text-sm font-bold uppercase tracking-widest mb-3 ${
+                  className={`font-sans text-xs sm:text-sm lg:text-base font-bold uppercase tracking-widest mb-3 ${
                     isDarkSlide ? 'text-amber-400' : 'text-amber-900'
                   }`}
                 >
@@ -463,7 +463,7 @@ export const ProjectorCanvas: React.FC<ProjectorCanvasProps> = ({
             </div>
           ) : (
             <div
-              className={`${fontClass} ${weightClass} text-center max-w-5xl mx-auto select-text ${typographyClass} ${
+              className={`${fontClass} ${weightClass} text-center max-w-6xl xl:max-w-[88vw] mx-auto select-text ${typographyClass} ${
                 activeSlide.type === 'chorus' ? 'italic' : ''
               }`}
             >

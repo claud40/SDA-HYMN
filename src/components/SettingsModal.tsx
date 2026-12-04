@@ -1451,7 +1451,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                       {BIBLE_VERSIONS.map((v) => {
                         const active = bibleVersion === v.id;
                         return (
